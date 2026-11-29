@@ -16,9 +16,11 @@ concurrency:
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -26,9 +28,34 @@ jobs:
       - run: python radar.py
         env:
           GITHUB_TOKEN: ${{ github.token }}
-      - run: |
+      - name: Store generated data for diagnosis
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nebula-feed-${{ github.run_id }}
+          path: data/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Commit and publish feed
+        run: |
+          set -euo pipefail
           git config user.name 'nebula-radar[bot]'
           git config user.email 'nebula-radar[bot]@users.noreply.github.com'
           git add data/
-          git diff --cached --quiet || git commit -m 'Update discovery feed'
-          git push
+          if git diff --cached --quiet; then
+            echo 'No feed updates.'
+            exit 0
+          fi
+          git commit -m 'Update discovery feed'
+          # Upstream may move during scanning. Incorporate new commits safely.
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git rebase origin/main
+            if git push origin HEAD:main; then
+              echo 'Feed published.'
+              exit 0
+            fi
+            sleep 3
+          done
+          echo 'Publication failed after retries.' >&2
+          exit 1
