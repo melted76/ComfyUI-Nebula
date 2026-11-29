@@ -308,7 +308,7 @@ def observe(repo, old, client, known, errors, limitations):
         "readme_hash": readme_hash, "readme_matches": excerpts,
     }
     event = None
-    if relevant and (not old or changed or old.get("status") != "active"):
+    if relevant and (not old or changed or (old.get("status") == "low_relevance")):
         kind = ("updated" if old and old.get("status") == "active"
                 else "baseline_known" if name in known else "discovered")
         event = {**item, "event": kind,
