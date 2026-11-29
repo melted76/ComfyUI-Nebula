@@ -1,0 +1,34 @@
+name: Nebula radar
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '15 17 * * *'
+  push:
+    paths:
+      - radar.py
+      - known.json
+      - .github/workflows/radar.yml
+permissions:
+  contents: write
+concurrency:
+  group: nebula-radar
+  cancel-in-progress: false
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m py_compile radar.py
+      - run: python radar.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - run: |
+          git config user.name 'nebula-radar[bot]'
+          git config user.email 'nebula-radar[bot]@users.noreply.github.com'
+          git add data/
+          git diff --cached --quiet || git commit -m 'Update discovery feed'
+          git push
